@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><!--pwa--><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f3f2ef" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reducción de ruido"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script>if('serviceWorker' in navigator&&/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname))addEventListener('load',function(){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(function(){})});</script><!--/pwa--><script>
+/* Kit de Producción en GitHub Pages: fuera de Claude, las descargas van directo al navegador. */
+(function(){ if(window.claude&&window.claude.use) return;
+ function save(o){ var n=(o&&o.filename)||"archivo", d=o&&o.data;
+  var b=(d instanceof Blob)?d:new Blob([d],{type:/\.csv$/i.test(n)?"text/csv;charset=utf-8":/\.json$/i.test(n)?"application/json":/\.svg$/i.test(n)?"image/svg+xml":"text/plain;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=n; a.rel="noopener"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); return Promise.resolve({ok:true}); }
+ window.claude={use:function(n){ return n==="downloads"?Promise.resolve({save:save}):Promise.reject(Object.assign(new Error("No disponible fuera de Claude"),{code:"unavailable"})); }};
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reducción de Ruido</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a; --text:#e8eaef; --mute:#9aa1ad; --dim:#6b7280;
+  --acc:#f5a524; --acc2:#ffcf70; --ok:#3ecf8e; --err:#ff6b6b; --orig:#6b8cff; --clean:#f5a524;
+  --r:12px; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.kicker{font:500 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+h1{margin:4px 0 0;font-size:28px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:6px 0 0;max-width:620px}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px}
+.tab{background:none;border:0;color:var(--mute);font:600 13px Inter;padding:8px 14px;border-radius:7px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.tab small{display:block;font:400 11px Inter;color:var(--dim)}
+section[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.drop{border:1.5px dashed var(--line);border-radius:var(--r);padding:34px 20px;text-align:center;cursor:pointer;transition:.15s;background:var(--panel)}
+.drop:hover,.drop.over{border-color:var(--acc);background:#1b1a17}
+.drop b{font-size:16px}
+.drop p{margin:6px 0 0;color:var(--mute);font-size:13px}
+.fileinfo{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.fname{font-weight:600;word-break:break-all}
+.meta{font:12px var(--mono);color:var(--dim)}
+.wave{position:relative;height:150px;background:#0b0d11;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:crosshair;touch-action:none}
+.wave canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{font-size:12px;color:var(--dim);margin:8px 0 0}
+.hint i{font-style:normal;color:var(--acc2)}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:16px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:6px}
+.ctl label span{font:500 12px var(--mono);color:var(--text)}
+.ctl .desc{font-size:11.5px;color:var(--dim);margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font:600 13px Inter;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.btn:hover:not(:disabled){border-color:#3a4150}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--acc);color:#1a1205;border-color:var(--acc)}
+.btn.primary:hover:not(:disabled){background:var(--acc2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:var(--panel2);border:0;color:var(--mute);font:600 12.5px Inter;padding:9px 12px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{color:#111;background:var(--text)}
+.seg button[data-src=orig][aria-pressed=true]{background:var(--orig)}
+.seg button[data-src=clean][aria-pressed=true]{background:var(--clean)}
+.seg button[data-src=diff][aria-pressed=true]{background:#c084fc}
+.seg button:disabled{opacity:.4;cursor:default}
+.bar{height:4px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .1s}
+.status{font-size:13px;color:var(--mute);min-height:20px;margin-top:8px}
+.status.ok{color:var(--ok)} .status.err{color:var(--err)}
+.time{font:500 13px var(--mono);color:var(--mute);min-width:110px}
+.spacer{flex:1}
+.mt{margin-top:16px}
+.grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+h2{font-size:17px;margin:0 0 4px}
+h3{font-size:13px;margin:0 0 10px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 38px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font:600 12px var(--mono);color:var(--acc)}
+ol.steps li>b{display:block}
+ol.steps span{color:var(--mute);font-size:13.5px}
+code,kbd{font:12.5px var(--mono);background:#0b0d11;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0}
+.opt input{margin-top:3px;accent-color:var(--acc)}
+.opt div{font-size:13.5px} .opt small{display:block;color:var(--dim);font-size:12px}
+.pill{display:inline-block;font:500 11px var(--mono);padding:2px 8px;border-radius:20px;background:#2a2312;color:var(--acc2);border:1px solid #4a3a14}
+.note{font-size:12.5px;color:var(--mute);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea.code{width:100%;height:220px;background:#0b0d11;color:#cfd3da;border:1px solid var(--line);border-radius:10px;font:12px/1.45 var(--mono);padding:10px;resize:vertical}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}
+.cmp td,.cmp th{padding:8px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.cmp th{color:var(--dim);font-weight:500;font-size:12px}
+.cmp tr:first-child td,.cmp tr:first-child th{border-top:0}
+footer{margin-top:28px;font-size:12px;color:var(--dim)}
+footer a{color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="kicker">Kit de Producción · Audio</div>
+      <h1>Reducción de ruido</h1>
+      <p class="sub">Limpia voces grabadas con ruido de fondo: aire acondicionado, ventiladores, tráfico, zumbido, eco de sala ligero.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="rapido">Rápido<small>en el navegador</small></button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="ia">DeepFilterNet IA<small>en tu Mac</small></button>
+    </div>
+  </header>
+
+  <!-- ===================== TAB 1: navegador ===================== -->
+  <section id="tab-rapido">
+    <div class="drop" id="drop" tabindex="0">
+      <b>Arrastra un audio o video aquí</b>
+      <p>o haz clic para elegirlo · WAV, MP3, M4A, AAC, MP4, MOV… · nada sale de tu computadora</p>
+      <input type="file" id="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.aac,.mp4,.mov,.m4v,.flac,.ogg" hidden>
+    </div>
+
+    <div class="card mt" id="editor" hidden>
+      <div class="fileinfo">
+        <div><div class="fname" id="fname"></div><div class="meta" id="fmeta"></div></div>
+        <button class="btn" id="change">Cambiar archivo</button>
+      </div>
+      <div class="wave" id="wave"><canvas id="cv"></canvas></div>
+      <p class="hint" id="regionHint">Perfil de ruido: <i>automático</i> (usa los momentos más silenciosos). Para más precisión, <b>arrastra</b> sobre un tramo donde solo se oiga el ruido, sin voz.</p>
+
+      <div class="controls">
+        <div class="ctl">
+          <label>Reducción <span id="v-red">18 dB</span></label>
+          <input type="range" id="red" min="3" max="40" step="1" value="18">
+          <div class="desc">Cuánto se baja el ruido. 12–20 dB suena natural.</div>
+        </div>
+        <div class="ctl">
+          <label>Sensibilidad <span id="v-sens">1.5</span></label>
+          <input type="range" id="sens" min="0" max="3" step="0.1" value="1.5">
+          <div class="desc">Más alto = más agresivo; si la voz se oye “metálica”, bájalo.</div>
+        </div>
+        <div class="ctl">
+          <label>Suavizado <span id="v-smo">50%</span></label>
+          <input type="range" id="smo" min="0" max="1" step="0.05" value="0.5">
+          <div class="desc">Evita el sonido “burbujeante” en el ruido residual.</div>
+        </div>
+        <div class="ctl">
+          <label>Filtro de graves <span id="v-hpf">80 Hz</span></label>
+          <input type="range" id="hpf" min="0" max="200" step="10" value="80">
+          <div class="desc">Quita retumbe y golpes de micrófono. 0 = apagado.</div>
+        </div>
+      </div>
+
+      <div class="row mt">
+        <button class="btn primary" id="process">Limpiar audio</button>
+        <button class="btn" id="clearRegion" hidden>Usar perfil automático</button>
+        <div class="spacer"></div>
+        <div class="seg" id="srcSeg">
+          <button data-src="orig" aria-pressed="true">Original</button>
+          <button data-src="clean" aria-pressed="false" disabled>Limpio</button>
+          <button data-src="diff" aria-pressed="false" disabled title="Escucha solo lo que se quitó">Lo quitado</button>
+        </div>
+        <button class="btn" id="play">▶ Reproducir</button>
+        <div class="time" id="time">0:00 / 0:00</div>
+      </div>
+      <div class="bar" id="bar" hidden><i id="barFill"></i></div>
+      <div class="status" id="status"></div>
+
+      <div class="row mt">
+        <button class="btn primary" id="save" disabled>Descargar WAV limpio</button>
+        <span class="meta" id="saveNote">WAV 24-bit · 48 kHz, dentro de un .zip (doble clic para abrirlo)</span>
+      </div>
+    </div>
+
+    <div class="note mt">
+      <b>¿Cuándo usar cada pestaña?</b> Esta limpieza rápida (compuerta espectral) va bien con ruido constante y parejo. Para ruido que cambia —gente hablando, tráfico, eventos— o cuando necesitas la mejor calidad, usa <b>DeepFilterNet IA</b>, que corre la red neuronal real en tu Mac.
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: DeepFilterNet ===================== -->
+  <section id="tab-ia" hidden>
+    <div class="grid2">
+      <div class="card">
+        <span class="pill">DeepFilterNet 3 · v0.5.6</span>
+        <h2 style="margin-top:10px">Limpieza con IA en tu Mac</h2>
+        <p class="sub" style="margin-bottom:16px">Un instalador de doble clic: la primera vez descarga el motor oficial (~10 MB), después eliges tus archivos y obtienes copias <code>_limpio</code> junto a los originales. Funciona sin internet a partir de ahí, en Mac Intel o Apple Silicon.</p>
+        <ol class="steps">
+          <li><b>Descarga y descomprime</b><span>Configura las opciones de la derecha y presiona <i>Descargar instalador</i>. Doble clic al .zip.</span></li>
+          <li><b>Primera vez: clic derecho → Abrir</b><span>macOS bloquea scripts descargados. Clic derecho (o Control+clic) sobre <code>Limpiar audio (DeepFilterNet).command</code> → <b>Abrir</b> → <b>Abrir</b>. Solo una vez.</span></li>
+          <li><b>Elige audios o videos</b><span>Se abre Terminal y una ventana para seleccionar uno o varios archivos. Al terminar, Finder te muestra el resultado.</span></li>
+          <li><b>Déjalo a la mano</b><span>Muévelo a tu carpeta de herramientas o arrástralo al lado derecho del Dock para tenerlo a un clic.</span></li>
+        </ol>
+        <div class="note">
+          <b>Videos:</b> con <code>ffmpeg</code> instalado (<code>brew install ffmpeg</code>) también genera el video con el audio limpio, sin recomprimir la imagen. Sin ffmpeg, igual obtienes el WAV limpio para reemplazarlo en tu editor.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Opciones del instalador</h3>
+        <div class="ctl" style="margin-bottom:10px">
+          <label>Nivel de reducción</label>
+          <div class="seg" id="attenSeg" style="width:100%">
+            <button data-v="15" aria-pressed="false" style="flex:1">Natural<br><small>15 dB</small></button>
+            <button data-v="30" aria-pressed="true" style="flex:1">Fuerte<br><small>30 dB</small></button>
+            <button data-v="100" aria-pressed="false" style="flex:1">Máxima<br><small>sin límite</small></button>
+          </div>
+          <div class="desc">“Natural” deja un poco de ambiente para que la voz no suene aislada en estudio.</div>
+        </div>
+        <label class="opt"><input type="checkbox" id="optPf"><div>Postfiltro<small>Limpia aún más los huecos entre frases; la voz puede sonar algo más seca.</small></div></label>
+        <label class="opt"><input type="checkbox" id="optMono" checked><div>Procesar en mono<small>Recomendado para voz (lavalier, boom, celular).</small></div></label>
+        <label class="opt"><input type="checkbox" id="optRemux" checked><div>Generar también el video limpio<small>Para MP4/MOV. Requiere ffmpeg.</small></div></label>
+        <div class="row mt">
+          <button class="btn primary" id="dlScript">Descargar instalador (.zip)</button>
+        </div>
+        <div class="status" id="scriptStatus"></div>
+        <div id="scriptFallback" hidden>
+          <p class="hint">Si la descarga no está disponible aquí, copia el script, pégalo en un archivo de texto llamado <code>limpiar.command</code> y en Terminal ejecuta <code>chmod +x limpiar.command</code>.</p>
+          <textarea class="code" id="scriptText" readonly></textarea>
+          <button class="btn mt" id="copyScript">Copiar script</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Comparación</h3>
+      <table class="cmp">
+        <tr><th></th><th>Rápido (navegador)</th><th>DeepFilterNet IA</th></tr>
+        <tr><td>Calidad</td><td>Buena con ruido constante</td><td>Excelente, también con ruido variable</td></tr>
+        <tr><td>Instalación</td><td>Ninguna, cualquier computadora</td><td>Script de doble clic, solo Mac</td></tr>
+        <tr><td>Por lotes</td><td>Un archivo a la vez</td><td>Varios archivos de una vez</td></tr>
+        <tr><td>Video</td><td>Exporta el audio (WAV)</td><td>WAV + video con audio limpio</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>Motor IA: <a href="https://github.com/Rikorose/DeepFilterNet">DeepFilterNet</a> de Hendrik Schröter (licencia MIT / Apache-2.0). El procesamiento rápido ocurre por completo en tu navegador.</footer>
+</div>
+
+<script id="dsp-src" type="text/plain">// Spectral-gating noise reduction (runs inside a Web Worker; also testable in Node)
+function makeFFT(N) {
+  const lev = Math.log2(N) | 0;
+  const rev = new Uint32Array(N);
+  for (let i = 0; i < N; i++) { let r = 0, x = i; for (let b = 0; b < lev; b++) { r = (r << 1) | (x & 1); x >>= 1; } rev[i] = r; }
+  const cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
+  for (let i = 0; i < N / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / N); sin[i] = Math.sin(2 * Math.PI * i / N); }
+  return function fft(re, im, inverse) {
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    const s = inverse ? 1 : -1;
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, step = N / size;
+      for (let i = 0; i < N; i += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const a = i + j, b = a + half;
+          const wr = cos[k], wi = s * sin[k];
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+    if (inverse) for (let i = 0; i < N; i++) { re[i] /= N; im[i] /= N; }
+  };
+}
+
+function denoise(channels, sr, p, progress) {
+  // p: {reduction dB, sensitivity (n std), smoothing 0..1, hpf Hz, region:[s,e] seconds | null}
+  const N = 2048, H = 512, B = N / 2 + 1, C = channels.length, L = channels[0].length;
+  const fft = makeFFT(N);
+  const win = new Float64Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const pad = N;
+  const nFrames = Math.ceil((L + 2 * pad - N) / H) + 1;
+  const sampleAt = (ch, idx) => { const k = idx - pad; return k >= 0 && k < L ? channels[ch][k] : 0; };
+  const re = [], im = [];
+  for (let c = 0; c < C; c++) { re.push(new Float64Array(N)); im.push(new Float64Array(N)); }
+  const mre = new Float64Array(N), mim = new Float64Array(N);
+
+  function analyze(f) {
+    const off = f * H;
+    for (let c = 0; c < C; c++) {
+      const r = re[c], m = im[c];
+      for (let i = 0; i < N; i++) { r[i] = sampleAt(c, off + i) * win[i]; m[i] = 0; }
+      fft(r, m, false);
+    }
+  }
+  function midMagDb(out) {
+    for (let k = 0; k < B; k++) {
+      let a = 0, b = 0;
+      for (let c = 0; c < C; c++) { a += re[c][k]; b += im[c][k]; }
+      a /= C; b /= C;
+      out[k] = 10 * Math.log10(a * a + b * b + 1e-20);
+    }
+  }
+
+  // --- 1. choose noise frames ---
+  let noiseFrames = [];
+  if (p.region && p.region[1] - p.region[0] > 0.05) {
+    const f0 = Math.max(0, Math.floor((p.region[0] * sr + pad - N / 2) / H));
+    const f1 = Math.min(nFrames - 1, Math.ceil((p.region[1] * sr + pad - N / 2) / H));
+    for (let f = f0; f <= f1; f++) noiseFrames.push(f);
+  } else {
+    // auto: quietest 10% of frames (by RMS), ignoring digital silence
+    const rms = new Float64Array(nFrames);
+    for (let f = 0; f < nFrames; f++) {
+      let s = 0; const off = f * H - pad;
+      for (let i = 0; i < N; i += 4) { const k = off + i; if (k >= 0 && k < L) { let v = 0; for (let c = 0; c < C; c++) v += channels[c][k]; v /= C; s += v * v; } }
+      rms[f] = s;
+    }
+    const idx = []; for (let f = 0; f < nFrames; f++) if (rms[f] > 1e-12 && f * H >= pad && f * H + N <= L + pad) idx.push(f);
+    if (idx.length === 0) for (let f = 0; f < nFrames; f++) idx.push(f);
+    idx.sort((a, b) => rms[a] - rms[b]);
+    const n = Math.max(Math.min(idx.length, 20), Math.round(idx.length * 0.1));
+    noiseFrames = idx.slice(0, n);
+  }
+  const mean = new Float64Array(B), sq = new Float64Array(B), db = new Float64Array(B);
+  for (const f of noiseFrames) { analyze(f); midMagDb(db); for (let k = 0; k < B; k++) { mean[k] += db[k]; sq[k] += db[k] * db[k]; } }
+  const nf = noiseFrames.length || 1;
+  const thresh = new Float64Array(B);
+  for (let k = 0; k < B; k++) {
+    const m = mean[k] / nf, v = Math.max(0, sq[k] / nf - m * m);
+    thresh[k] = m + p.sensitivity * Math.sqrt(v);
+  }
+
+  // --- 2. process ---
+  const floor = Math.pow(10, -p.reduction / 20);
+  const hpfGain = new Float64Array(B);
+  for (let k = 0; k < B; k++) { const fr = k * sr / N; hpfGain[k] = p.hpf > 0 ? (fr >= p.hpf ? 1 : Math.pow(Math.max(fr, 1) / p.hpf, 3)) : 1; }
+  const release = 0.35 + 0.6 * p.smoothing;  // time smoothing of the mask
+  const fw = 1 + Math.round(4 * p.smoothing); // freq smoothing half-width
+  const mask = new Float64Array(B), sm = new Float64Array(B), prev = new Float64Array(B).fill(1);
+  const out = [], norm = new Float64Array(L + 2 * pad + N);
+  for (let c = 0; c < C; c++) out.push(new Float64Array(L + 2 * pad + N));
+  const step = Math.max(1, Math.floor(nFrames / 50));
+  for (let f = 0; f < nFrames; f++) {
+    analyze(f); midMagDb(db);
+    for (let k = 0; k < B; k++) { let m = (db[k] - thresh[k]) / 6 + 0.5; mask[k] = m < 0 ? 0 : m > 1 ? 1 : m; }
+    // frequency smoothing (box)
+    for (let k = 0; k < B; k++) { let s = 0, n = 0; for (let j = k - fw; j <= k + fw; j++) if (j >= 0 && j < B) { s += mask[j]; n++; } sm[k] = s / n; }
+    for (let k = 0; k < B; k++) {
+      let g = sm[k];
+      g = g > prev[k] ? g : prev[k] * release + g * (1 - release); // fast attack, slow release
+      prev[k] = g;
+      const gain = (floor + (1 - floor) * g) * hpfGain[k];
+      for (let c = 0; c < C; c++) {
+        re[c][k] *= gain; im[c][k] *= gain;
+        if (k > 0 && k < N / 2) { re[c][N - k] = re[c][k]; im[c][N - k] = -im[c][k]; }
+      }
+    }
+    const off = f * H;
+    for (let c = 0; c < C; c++) {
+      im[c][0] = 0; im[c][N / 2] = 0;
+      fft(re[c], im[c], true);
+      const o = out[c];
+      for (let i = 0; i < N; i++) o[off + i] += re[c][i] * win[i];
+    }
+    for (let i = 0; i < N; i++) norm[off + i] += win[i] * win[i];
+    if (progress && f % step === 0) progress(f / nFrames);
+  }
+  const result = [];
+  for (let c = 0; c < C; c++) {
+    const r = new Float32Array(L), o = out[c];
+    for (let i = 0; i < L; i++) { const w = norm[i + pad]; r[i] = w > 1e-8 ? o[i + pad] / w : 0; }
+    result.push(r);
+  }
+  return { channels: result, noiseFrames: noiseFrames.length };
+}
+
+if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof module === 'undefined') {
+  self.onmessage = (e) => {
+    const { channels, sr, params } = e.data;
+    try {
+      const t0 = Date.now();
+      const r = denoise(channels, sr, params, (x) => self.postMessage({ type: 'progress', value: x }));
+      self.postMessage({ type: 'done', channels: r.channels, noiseFrames: r.noiseFrames, ms: Date.now() - t0 }, r.channels.map(c => c.buffer));
+    } catch (err) { self.postMessage({ type: 'error', message: String(err && err.message || err) }); }
+  };
+}
+if (typeof module !== 'undefined') module.exports = { denoise, makeFFT };
+</script>
+<script>
+const SCRIPT_TEMPLATE = "#!/bin/bash\n# ─────────────────────────────────────────────────────────────\n#  Kit de Producción · Reducción de ruido IA (DeepFilterNet 3)\n#  Doble clic → elige audios o videos → se crean copias \"_limpio\"\n#  junto a los originales. También acepta rutas como argumentos\n#  desde Terminal:  ./script.command archivo1 archivo2…\n#  Motor: https://github.com/Rikorose/DeepFilterNet (MIT/Apache)\n# ─────────────────────────────────────────────────────────────\n\n# ===== Ajustes (generados desde la página del Kit) =====\nATTEN=\"__ATTEN__\"     # dB máximos de reducción (100 = sin límite)\nPOSTFILTRO=\"__PF__\"   # 1 = postfiltro activado (más limpio, algo más seco)\nREMUX=\"__REMUX__\"     # 1 = si el archivo es video, crear también el video con audio limpio (requiere ffmpeg)\nMONO=\"__MONO__\"       # 1 = procesar en mono (recomendado para voz)\n# =======================================================\n\nVER=\"0.5.6\"\nAPPDIR=\"$HOME/Library/Application Support/KitProduccion/DeepFilterNet\"\nBIN=\"$APPDIR/deep-filter\"\n\nc_ok=$'\\033[32m'; c_err=$'\\033[31m'; c_dim=$'\\033[2m'; c_b=$'\\033[1m'; c_0=$'\\033[0m'\nsay_ok()  { printf \"%s✔ %s%s\\n\" \"$c_ok\" \"$1\" \"$c_0\"; }\nsay_err() { printf \"%s✖ %s%s\\n\" \"$c_err\" \"$1\" \"$c_0\"; }\nsay_dim() { printf \"%s%s%s\\n\" \"$c_dim\" \"$1\" \"$c_0\"; }\n\nclear\nprintf \"%sReducción de ruido IA · DeepFilterNet %s%s\\n\\n\" \"$c_b\" \"$VER\" \"$c_0\"\n\n# ---------- 1. Instalar el motor si falta ----------\nif [ ! -x \"$BIN\" ]; then\n  case \"$(uname -m)\" in\n    arm64)  ASSET=\"deep-filter-$VER-aarch64-apple-darwin\" ;;\n    *)      ASSET=\"deep-filter-$VER-x86_64-apple-darwin\" ;;\n  esac\n  URL=\"https://github.com/Rikorose/DeepFilterNet/releases/download/v$VER/$ASSET\"\n  echo \"Primera vez: descargando el motor (~10 MB)…\"\n  say_dim \"$URL\"\n  mkdir -p \"$APPDIR\"\n  if curl -fL --progress-bar -o \"$BIN.tmp\" \"$URL\"; then\n    mv \"$BIN.tmp\" \"$BIN\"\n    chmod +x \"$BIN\"\n    xattr -d com.apple.quarantine \"$BIN\" 2>/dev/null\n    say_ok \"Motor instalado en: $APPDIR\"\n  else\n    rm -f \"$BIN.tmp\"\n    say_err \"No se pudo descargar. Revisa tu conexión a internet y vuelve a intentarlo.\"\n    read -n 1 -s -r -p \"Presiona una tecla para cerrar…\"; exit 1\n  fi\n  echo\nfi\n\n# ---------- 2. Elegir archivos ----------\nLIST=\"$(mktemp \"${TMPDIR:-/tmp}/dfn_list.XXXXXX\")\"\nif [ \"$#\" -gt 0 ]; then\n  for f in \"$@\"; do printf \"%s\\n\" \"$f\" >> \"$LIST\"; done\nelse\n  osascript \\\n    -e 'set fs to choose file with prompt \"Elige audios o videos para limpiar\" with multiple selections allowed' \\\n    -e 'set out to \"\"' \\\n    -e 'repeat with f in fs' \\\n    -e 'set out to out & POSIX path of f & linefeed' \\\n    -e 'end repeat' \\\n    -e 'return out' > \"$LIST\" 2>/dev/null\nfi\nif [ ! -s \"$LIST\" ]; then\n  echo \"No se eligió ningún archivo.\"; rm -f \"$LIST\"; sleep 1; exit 0\nfi\n\nHAVE_FFMPEG=0\nFFMPEG=\"$(command -v ffmpeg || true)\"\n[ -z \"$FFMPEG\" ] && [ -x /usr/local/bin/ffmpeg ] && FFMPEG=/usr/local/bin/ffmpeg\n[ -z \"$FFMPEG\" ] && [ -x /opt/homebrew/bin/ffmpeg ] && FFMPEG=/opt/homebrew/bin/ffmpeg\n[ -n \"$FFMPEG\" ] && HAVE_FFMPEG=1\n\nDF_OPTS=(-D -a \"$ATTEN\")\n[ \"$POSTFILTRO\" = \"1\" ] && DF_OPTS+=(--pf)\nCH=2; [ \"$MONO\" = \"1\" ] && CH=1\n\nOK=0; FAIL=0; LAST=\"\"\nWORK=\"$(mktemp -d \"${TMPDIR:-/tmp}/dfn_work.XXXXXX\")\"\n\n# ---------- 3. Procesar ----------\nwhile IFS= read -r IN; do\n  [ -z \"$IN\" ] && continue\n  [ -f \"$IN\" ] || { say_err \"No existe: $IN\"; FAIL=$((FAIL+1)); continue; }\n  NAME=\"$(basename \"$IN\")\"; BASE=\"${NAME%.*}\"; EXT=\"$(printf \"%s\" \"${NAME##*.}\" | tr '[:upper:]' '[:lower:]')\"\n  DIR=\"$(dirname \"$IN\")\"\n  [ -w \"$DIR\" ] || DIR=\"$HOME/Desktop\"\n  printf \"\\n%s%s%s\\n\" \"$c_b\" \"$NAME\" \"$c_0\"\n\n  rm -rf \"$WORK/in\" \"$WORK/out\"; mkdir -p \"$WORK/in\" \"$WORK/out\"\n  WAV=\"$WORK/in/$BASE.wav\"\n\n  # a) Convertir a WAV 48 kHz (lo que exige DeepFilterNet)\n  echo \"  · Preparando audio a 48 kHz…\"\n  CONV=0\n  if [ \"$HAVE_FFMPEG\" = \"1\" ]; then\n    \"$FFMPEG\" -nostdin -hide_banner -loglevel error -y -i \"$IN\" -vn -ac \"$CH\" -ar 48000 -c:a pcm_s16le \"$WAV\" && CONV=1\n  fi\n  if [ \"$CONV\" = \"0\" ] && command -v afconvert >/dev/null 2>&1; then\n    afconvert -f WAVE -d LEI16@48000 -c \"$CH\" \"$IN\" \"$WAV\" 2>/dev/null && CONV=1\n  fi\n  if [ \"$CONV\" = \"0\" ]; then\n    say_err \"  No pude leer el audio de este archivo.\"\n    say_dim \"  Instala ffmpeg (brew install ffmpeg) o exporta el audio a WAV/M4A desde tu editor.\"\n    FAIL=$((FAIL+1)); continue\n  fi\n\n  # b) Limpiar con DeepFilterNet\n  echo \"  · Quitando ruido con IA (puede tardar un poco)…\"\n  if ! \"$BIN\" \"${DF_OPTS[@]}\" -o \"$WORK/out\" \"$WAV\" >\"$WORK/log.txt\" 2>&1; then\n    # Reintento con opciones mínimas por si esta versión no reconoce algún ajuste\n    if ! \"$BIN\" -o \"$WORK/out\" \"$WAV\" >\"$WORK/log.txt\" 2>&1; then\n      say_err \"  DeepFilterNet falló:\"; sed 's/^/    /' \"$WORK/log.txt\" | tail -5\n      FAIL=$((FAIL+1)); continue\n    fi\n  fi\n  CLEAN=\"$WORK/out/$BASE.wav\"\n  [ -f \"$CLEAN\" ] || CLEAN=\"$(ls \"$WORK/out\"/*.wav 2>/dev/null | head -1)\"\n  if [ ! -f \"$CLEAN\" ]; then say_err \"  No se generó el archivo limpio.\"; FAIL=$((FAIL+1)); continue; fi\n\n  DEST=\"$DIR/${BASE}_limpio.wav\"; n=2\n  while [ -e \"$DEST\" ]; do DEST=\"$DIR/${BASE}_limpio_$n.wav\"; n=$((n+1)); done\n  mv \"$CLEAN\" \"$DEST\"\n  say_ok \"  Audio limpio: $DEST\"; LAST=\"$DEST\"\n\n  # c) Video: reinsertar el audio limpio sin recomprimir la imagen\n  case \"$EXT\" in mp4|mov|m4v|mxf|mkv|avi|mts)\n    if [ \"$REMUX\" = \"1\" ]; then\n      if [ \"$HAVE_FFMPEG\" = \"1\" ]; then\n        VEXT=\"$EXT\"; ACODEC=(-c:a aac -b:a 256k)\n        case \"$EXT\" in mov|mxf) ACODEC=(-c:a pcm_s16le);; mts|avi) VEXT=\"mov\"; ACODEC=(-c:a pcm_s16le);; esac\n        VDEST=\"$DIR/${BASE}_limpio.$VEXT\"; n=2\n        while [ -e \"$VDEST\" ]; do VDEST=\"$DIR/${BASE}_limpio_$n.$VEXT\"; n=$((n+1)); done\n        echo \"  · Reinsertando audio en el video…\"\n        if \"$FFMPEG\" -nostdin -hide_banner -loglevel error -y -i \"$IN\" -i \"$DEST\" \\\n             -map 0:v:0 -map 1:a:0 -c:v copy \"${ACODEC[@]}\" -shortest \"$VDEST\"; then\n          say_ok \"  Video limpio: $VDEST\"; LAST=\"$VDEST\"\n        else\n          say_err \"  No pude reinsertar el audio (el WAV limpio sí quedó listo).\"\n        fi\n      else\n        say_dim \"  (Para obtener también el video con audio limpio instala ffmpeg: brew install ffmpeg)\"\n      fi\n    fi\n  ;; esac\n  OK=$((OK+1))\ndone < \"$LIST\"\n\nrm -rf \"$WORK\" \"$LIST\"\necho\nprintf \"%sListo:%s %d limpio(s), %d con error.\\n\" \"$c_b\" \"$c_0\" \"$OK\" \"$FAIL\"\n[ -n \"$LAST\" ] && open -R \"$LAST\" 2>/dev/null\nread -n 1 -s -r -p \"Presiona una tecla para cerrar…\"\necho\n";
+const $ = (id) => document.getElementById(id);
+
+/* ---------- capabilities ---------- */
+let downloads = null;
+const dlReady = (async () => { try { if (window.claude && claude.use) downloads = await claude.use("downloads"); } catch (e) { downloads = null; } return downloads; })();
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === name));
+  $('tab-rapido').hidden = name !== 'rapido'; $('tab-ia').hidden = name !== 'ia';
+  if (name === 'ia' && location.hash !== '#ia') history.replaceState(null, '', '#ia');
+  if (name === 'rapido' && location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (name === 'rapido') requestAnimationFrame(draw);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => showTab(t.dataset.tab));
+window.addEventListener('hashchange', () => showTab(location.hash === '#ia' ? 'ia' : 'rapido'));
+if (location.hash === '#ia') showTab('ia');
+
+/* ---------- zip (store) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) { // [{name, data:Uint8Array, mode}]
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 0x031E, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(38, ((f.mode || 0o100644) << 16) >>> 0, true); ch.setUint32(42, off, true);
+    central.push(ch.buffer, name);
+    off += 30 + name.length + size;
+  }
+  const csize = central.reduce((s, b) => s + b.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
+
+async function offerSave(filename, blob, statusEl) {
+  await dlReady;
+  if (!downloads) { setStatus(statusEl, 'La descarga no está disponible en esta vista. Abre la herramienta desde claude.ai.', 'err'); return false; }
+  try { await downloads.save({ filename, data: blob }); setStatus(statusEl, 'Descarga lista ✔', 'ok'); return true; }
+  catch (e) {
+    const code = e && e.code;
+    if (code === 'declined') setStatus(statusEl, 'Descarga cancelada.', '');
+    else if (code === 'rate_limited') setStatus(statusEl, 'Ya hay una descarga pendiente; inténtalo en un momento.', 'err');
+    else setStatus(statusEl, 'No se pudo descargar aquí (' + (code || 'error') + ').', 'err');
+    return false;
+  }
+}
+function setStatus(el, msg, cls) { el.textContent = msg; el.className = 'status' + (cls ? ' ' + cls : ''); }
+
+/* ---------- audio state ---------- */
+const SR = 48000;
+let actx = null, orig = null, clean = null, diff = null, fileBase = 'audio';
+let region = null, src = 'orig', node = null, playing = false, startAt = 0, offset = 0, dirty = true;
+let peaksOrig = null, peaksClean = null;
+const worker = new Worker(URL.createObjectURL(new Blob([$('dsp-src').textContent], { type: 'text/javascript' })));
+
+function ctx() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR }); } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); } } return actx; }
+const fmtR = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + r.toFixed(1).padStart(4, '0'); };
+const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); };
+
+/* file input */
+const drop = $('drop'), fileIn = $('file');
+drop.onclick = () => fileIn.click();
+drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } };
+$('change').onclick = () => fileIn.click();
+fileIn.onchange = () => { if (fileIn.files[0]) load(fileIn.files[0]); fileIn.value = ''; };
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { showTab('rapido'); load(f); } });
+
+async function load(file) {
+  stop(); clean = diff = peaksClean = null; region = null; offset = 0; dirty = true; setSrc('orig');
+  $('editor').hidden = false; drop.hidden = true;
+  $('fname').textContent = file.name; $('fmeta').textContent = 'Leyendo…';
+  setStatus($('status'), '', ''); $('save').disabled = true; updateRegionUI();
+  fileBase = file.name.replace(/\.[^.]+$/, '') || 'audio';
+  try {
+    const buf = await file.arrayBuffer();
+    orig = await new Promise((res, rej) => { const p = ctx().decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+  } catch (e) {
+    orig = null; $('fmeta').textContent = '';
+    setStatus($('status'), 'No pude leer el audio de este archivo. Prueba exportándolo como WAV o M4A, o usa la pestaña DeepFilterNet IA.', 'err');
+    return;
+  }
+  const mb = (file.size / 1048576).toFixed(1);
+  $('fmeta').textContent = `${fmt(orig.duration)} · ${orig.numberOfChannels === 1 ? 'mono' : orig.numberOfChannels + ' canales'} · ${orig.sampleRate / 1000} kHz · ${mb} MB`;
+  peaksOrig = computePeaks(orig); draw(); updateTime();
+  if (orig.duration > 1200) setStatus($('status'), 'Archivo largo: el procesamiento puede tardar un poco y usar bastante memoria.', '');
+}
+
+/* waveform */
+const cv = $('cv'), wave = $('wave');
+function computePeaks(b) {
+  const W = 1200, L = b.length, step = Math.max(1, Math.floor(L / W)), mn = new Float32Array(W), mx = new Float32Array(W);
+  const chs = []; for (let c = 0; c < b.numberOfChannels; c++) chs.push(b.getChannelData(c));
+  for (let x = 0; x < W; x++) {
+    let lo = 0, hi = 0; const s = Math.floor(x * L / W), e = Math.min(L, s + step);
+    for (let i = s; i < e; i += 2) for (const d of chs) { const v = d[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    mn[x] = lo; mx[x] = hi;
+  }
+  return { mn, mx, W };
+}
+function draw() {
+  if (!orig) return;
+  const r = wave.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (r.width === 0) return;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = r.width, h = r.height, mid = h / 2;
+  g.clearRect(0, 0, w, h);
+  if (region) {
+    const x0 = region[0] / orig.duration * w, x1 = region[1] / orig.duration * w;
+    g.fillStyle = 'rgba(245,165,36,.14)'; g.fillRect(x0, 0, x1 - x0, h);
+    g.fillStyle = 'rgba(245,165,36,.9)'; g.fillRect(x0, 0, 1, h); g.fillRect(x1 - 1, 0, 1, h);
+    g.font = '600 10px Inter'; g.fillText('PERFIL DE RUIDO', Math.min(x0 + 5, w - 95), 13);
+  }
+  g.fillStyle = '#20242d'; g.fillRect(0, mid, w, 1);
+  const lay = (p, color, alpha) => {
+    if (!p) return; g.fillStyle = color; g.globalAlpha = alpha;
+    for (let x = 0; x < w; x++) { const i = Math.floor(x / w * p.W); const a = p.mx[i] * mid * 0.95, b = p.mn[i] * mid * 0.95; g.fillRect(x, mid - a, 1, Math.max(1, a - b)); }
+    g.globalAlpha = 1;
+  };
+  const showClean = peaksClean && src !== 'orig';
+  lay(peaksOrig, '#6b8cff', showClean ? 0.28 : 0.9);
+  if (showClean) lay(peaksClean, src === 'diff' ? '#c084fc' : '#f5a524', 0.95);
+  const t = curTime(); g.fillStyle = '#fff'; g.fillRect(t / orig.duration * w, 0, 1.5, h);
+}
+window.addEventListener('resize', draw);
+
+/* region selection + seek */
+let dragging = null;
+wave.addEventListener('pointerdown', (e) => {
+  if (!orig) return; wave.setPointerCapture(e.pointerId);
+  const r = wave.getBoundingClientRect(); dragging = { x0: e.clientX - r.left, moved: false };
+});
+wave.addEventListener('pointermove', (e) => {
+  if (!dragging) return; const r = wave.getBoundingClientRect(); const x = e.clientX - r.left;
+  if (Math.abs(x - dragging.x0) > 4) dragging.moved = true;
+  if (dragging.moved) {
+    const a = Math.max(0, Math.min(dragging.x0, x)) / r.width * orig.duration, b = Math.min(r.width, Math.max(dragging.x0, x)) / r.width * orig.duration;
+    region = [a, b]; draw();
+  }
+});
+wave.addEventListener('pointerup', (e) => {
+  if (!dragging) return; const r = wave.getBoundingClientRect();
+  if (!dragging.moved) { seek((e.clientX - r.left) / r.width * orig.duration); }
+  else { if (region && region[1] - region[0] < 0.15) region = null; dirty = true; updateRegionUI(); }
+  dragging = null; draw();
+});
+function updateRegionUI() {
+  const h = $('regionHint');
+  if (region) { h.innerHTML = `Perfil de ruido: <i>${fmtR(region[0])}–${fmtR(region[1])}</i> (${(region[1] - region[0]).toFixed(1)} s). Presiona <b>Limpiar audio</b> para aplicarlo.`; $('clearRegion').hidden = false; }
+  else { h.innerHTML = 'Perfil de ruido: <i>automático</i> (usa los momentos más silenciosos). Para más precisión, <b>arrastra</b> sobre un tramo donde solo se oiga el ruido, sin voz.'; $('clearRegion').hidden = true; }
+}
+$('clearRegion').onclick = () => { region = null; dirty = true; updateRegionUI(); draw(); };
+
+/* sliders */
+const sl = { red: v => v + ' dB', sens: v => (+v).toFixed(1), smo: v => Math.round(v * 100) + '%', hpf: v => +v === 0 ? 'apagado' : v + ' Hz' };
+for (const k in sl) { const el = $(k); const upd = () => { $('v-' + k).textContent = sl[k](el.value); }; el.oninput = () => { upd(); dirty = true; if (clean) $('process').textContent = 'Aplicar cambios'; }; upd(); }
+
+/* processing */
+$('process').onclick = () => {
+  if (!orig) return;
+  const chans = []; for (let c = 0; c < orig.numberOfChannels; c++) chans.push(orig.getChannelData(c).slice());
+  const params = { reduction: +$('red').value, sensitivity: +$('sens').value, smoothing: +$('smo').value, hpf: +$('hpf').value, region };
+  $('process').disabled = true; $('bar').hidden = false; $('barFill').style.width = '0%';
+  setStatus($('status'), 'Limpiando…', '');
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'progress') { $('barFill').style.width = (m.value * 100).toFixed(1) + '%'; return; }
+    $('process').disabled = false; $('bar').hidden = true;
+    if (m.type === 'error') { setStatus($('status'), 'Error al procesar: ' + m.message, 'err'); return; }
+    const a = ctx();
+    clean = a.createBuffer(m.channels.length, orig.length, orig.sampleRate);
+    diff = a.createBuffer(m.channels.length, orig.length, orig.sampleRate);
+    m.channels.forEach((d, c) => {
+      clean.copyToChannel(d, c);
+      const o = orig.getChannelData(c), df = new Float32Array(o.length);
+      for (let i = 0; i < o.length; i++) df[i] = o[i] - d[i];
+      diff.copyToChannel(df, c);
+    });
+    peaksClean = computePeaks(clean); dirty = false;
+    document.querySelectorAll('#srcSeg button').forEach(b => b.disabled = false);
+    $('process').textContent = 'Limpiar audio';
+    $('save').disabled = false;
+    const t = (m.ms / 1000).toFixed(1);
+    setStatus($('status'), `Listo en ${t} s · perfil de ruido con ${m.noiseFrames} fragmentos${region ? ' del tramo marcado' : ' automáticos'}. Compara “Original” y “Limpio”; en “Lo quitado” no debería oírse la voz.`, 'ok');
+    const wasPlaying = playing; const t0 = curTime(); stop(); offset = t0; setSrc('clean'); if (wasPlaying) play();
+  };
+  worker.postMessage({ channels: chans, sr: orig.sampleRate, params }, chans.map(c => c.buffer));
+};
+
+/* playback */
+function buf() { return src === 'clean' ? clean : src === 'diff' ? diff : orig; }
+function curTime() { if (!orig) return 0; return playing ? Math.min(orig.duration, offset + (actx.currentTime - startAt)) : offset; }
+function play() {
+  const b = buf(); if (!b) return; const a = ctx(); if (a.state === 'suspended') a.resume();
+  if (offset >= b.duration - 0.05) offset = 0;
+  node = a.createBufferSource(); node.buffer = b; node.connect(a.destination);
+  node.onended = () => { if (playing && node && node._me) { offset = curTime(); playing = false; if (offset >= b.duration - 0.1) offset = 0; $('play').textContent = '▶ Reproducir'; draw(); updateTime(); } };
+  node._me = true; node.start(0, offset); startAt = a.currentTime; playing = true; $('play').textContent = '❚❚ Pausa'; tick();
+}
+function stop() { if (node) { node._me = false; try { node.stop(); } catch (e) { } node = null; } if (playing) offset = curTime(); playing = false; $('play').textContent = '▶ Reproducir'; }
+function seek(t) { const was = playing; stop(); offset = Math.max(0, Math.min(orig.duration, t)); if (was) play(); draw(); updateTime(); }
+function setSrc(s) {
+  const was = playing, t = curTime(); if (was) stop(); offset = t; src = s;
+  document.querySelectorAll('#srcSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === s));
+  if (was) play(); draw();
+}
+document.querySelectorAll('#srcSeg button').forEach(b => b.onclick = () => { if (!b.disabled) setSrc(b.dataset.src); });
+$('play').onclick = () => { if (!orig) return; playing ? (stop(), draw(), updateTime()) : play(); };
+function updateTime() { if (orig) $('time').textContent = fmt(curTime()) + ' / ' + fmt(orig.duration); }
+function tick() { if (!playing) return; draw(); updateTime(); requestAnimationFrame(tick); }
+document.addEventListener('keydown', (e) => { if (e.code === 'Space' && orig && !$('editor').hidden && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) { e.preventDefault(); $('play').click(); } });
+
+/* WAV export */
+function wav24(b) {
+  const C = b.numberOfChannels, L = b.length, bps = 3, data = L * C * bps, out = new Uint8Array(44 + data), v = new DataView(out.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) out[o + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + data, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, C, true);
+  v.setUint32(24, b.sampleRate, true); v.setUint32(28, b.sampleRate * C * bps, true); v.setUint16(32, C * bps, true); v.setUint16(34, 24, true); w(36, 'data'); v.setUint32(40, data, true);
+  const chs = []; for (let c = 0; c < C; c++) chs.push(b.getChannelData(c));
+  let p = 44;
+  for (let i = 0; i < L; i++) for (let c = 0; c < C; c++) {
+    let s = chs[c][i]; s = s > 1 ? 1 : s < -1 ? -1 : s; let x = Math.round(s * 8388607); if (x < 0) x += 16777216;
+    out[p++] = x & 255; out[p++] = (x >> 8) & 255; out[p++] = (x >> 16) & 255;
+  }
+  return out;
+}
+$('save').onclick = async () => {
+  if (!clean) return;
+  if (dirty) setStatus($('status'), 'Ojo: cambiaste ajustes sin aplicarlos; se descarga la última versión procesada.', '');
+  $('save').disabled = true;
+  const name = fileBase + '_limpio';
+  const zip = makeZip([{ name: name + '.wav', data: wav24(clean) }]);
+  await offerSave(name + '.zip', zip, $('status'));
+  $('save').disabled = false;
+};
+
+/* ---------- DeepFilterNet installer ---------- */
+let atten = '30';
+document.querySelectorAll('#attenSeg button').forEach(b => b.onclick = () => { atten = b.dataset.v; document.querySelectorAll('#attenSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); refreshScript(); });
+['optPf', 'optMono', 'optRemux'].forEach(id => $(id).onchange = refreshScript);
+function buildScript() {
+  return SCRIPT_TEMPLATE.replace('__ATTEN__', atten).replace('__PF__', $('optPf').checked ? '1' : '0')
+    .replace('__REMUX__', $('optRemux').checked ? '1' : '0').replace('__MONO__', $('optMono').checked ? '1' : '0');
+}
+function refreshScript() { $('scriptText').value = buildScript(); }
+refreshScript();
+$('dlScript').onclick = async () => {
+  const data = new TextEncoder().encode(buildScript());
+  const zip = makeZip([{ name: 'Limpiar audio (DeepFilterNet).command', data, mode: 0o100755 }]);
+  const ok = await offerSave('Limpiar audio DeepFilterNet.zip', zip, $('scriptStatus'));
+  if (!ok && !downloads) $('scriptFallback').hidden = false;
+};
+$('copyScript').onclick = async () => { try { await navigator.clipboard.writeText(buildScript()); setStatus($('scriptStatus'), 'Script copiado ✔', 'ok'); } catch (e) { $('scriptText').select(); setStatus($('scriptStatus'), 'Selecciona el texto y copia con ⌘C.', ''); } };
+dlReady.then(d => { if (!d) $('scriptFallback').hidden = false; });
+</script>
+</body>
+</html>

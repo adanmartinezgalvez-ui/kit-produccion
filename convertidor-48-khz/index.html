@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><!--pwa--><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f3f2ef" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Convertidor 48k"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script>if('serviceWorker' in navigator&&/(^|\.)github\.io$|^localhost$|^127\./.test(location.hostname))addEventListener('load',function(){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(function(){})});</script><!--/pwa--><script>
+/* Kit de Producción en GitHub Pages: fuera de Claude, las descargas van directo al navegador. */
+(function(){ if(window.claude&&window.claude.use) return;
+ function save(o){ var n=(o&&o.filename)||"archivo", d=o&&o.data;
+  var b=(d instanceof Blob)?d:new Blob([d],{type:/\.csv$/i.test(n)?"text/csv;charset=utf-8":/\.json$/i.test(n)?"application/json":/\.svg$/i.test(n)?"image/svg+xml":"text/plain;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=n; a.rel="noopener"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); return Promise.resolve({ok:true}); }
+ window.claude={use:function(n){ return n==="downloads"?Promise.resolve({save:save}):Promise.reject(Object.assign(new Error("No disponible fuera de Claude"),{code:"unavailable"})); }};
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convertidor a 48 kHz</title>
+<style>
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#1e1e1e; --mut:#6f7271; --line:#e2ddd4; --pri:#9f2241; --acc:#bc955c; --ok:#235b4e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#17181a; --card:#212225; --ink:#f1efea; --mut:#a3a5a9; --line:#34363a; --pri:#c8496a; --acc:#d3b07a; --ok:#58b39c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+  .kit { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); font-weight:700; }
+  h1 { font-size:28px; margin:2px 0 6px; }
+  p.sub { color:var(--mut); margin:0 0 20px; }
+  .ops { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:16px; }
+  label { font-size:13px; color:var(--mut); display:flex; flex-direction:column; gap:4px; }
+  select { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  #zona { border:2px dashed var(--line); border-radius:14px; background:var(--card); padding:38px 18px; text-align:center; cursor:pointer; transition:border-color .15s; }
+  #zona.sobre, #zona:focus-visible { border-color:var(--pri); outline:none; }
+  #zona strong { display:block; font-size:18px; }
+  #zona span { color:var(--mut); font-size:14px; }
+  ul { list-style:none; padding:0; margin:18px 0 0; display:grid; gap:10px; }
+  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .nom { font-weight:600; word-break:break-all; flex:1 1 220px; }
+  .det { color:var(--mut); font-size:13px; font-variant-numeric:tabular-nums; flex:1 1 100%; order:3; }
+  .est { font-size:13px; color:var(--mut); }
+  .est.ok { color:var(--ok); font-weight:600; }
+  .est.mal { color:var(--pri); font-weight:600; }
+  button { font:inherit; font-weight:600; border:0; border-radius:8px; padding:8px 14px; background:var(--pri); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.sec { background:transparent; color:var(--pri); border:1px solid var(--line); }
+  .pie { margin-top:22px; color:var(--mut); font-size:13px; }
+  #aviso { margin-top:12px; font-size:14px; color:var(--pri); min-height:1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kit">Kit de Producción</div>
+  <h1>Convertidor a 48 kHz</h1>
+  <p class="sub">Arrastra audios de 44.1 kHz (o de cualquier frecuencia) y sácalos en WAV a 48 kHz, listos para video. Todo se procesa en tu computadora; nada se sube.</p>
+
+  <div class="ops">
+    <label>Frecuencia de salida
+      <select id="frec"><option value="48000" selected>48 000 Hz (video)</option><option value="44100">44 100 Hz (música / CD)</option><option value="96000">96 000 Hz</option></select>
+    </label>
+    <label>Profundidad
+      <select id="bits"><option value="24" selected>24 bits</option><option value="16">16 bits</option></select>
+    </label>
+  </div>
+
+  <div id="zona" tabindex="0" role="button" aria-label="Elegir archivos de audio">
+    <strong>Suelta aquí tus archivos</strong>
+    <span>o haz clic para elegirlos · WAV, MP3, M4A, AIFF, y también el audio de un MP4 o MOV</span>
+    <input id="entrada" type="file" accept="audio/*,video/*,.wav,.aif,.aiff,.mp3,.m4a,.mp4,.mov" multiple hidden>
+  </div>
+  <div id="aviso" role="status"></div>
+  <ul id="lista"></ul>
+  <p class="pie">Los cambios de frecuencia y profundidad aplican a los archivos que agregues después. Archivos muy largos (más de una hora) pueden tardar y ocupar mucha memoria.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const zona = $("zona"), entrada = $("entrada"), lista = $("lista"), aviso = $("aviso");
+let guardar = null;                      // capacidad de descargas de la página, si está disponible
+(async () => { try { guardar = window.claude ? await window.claude.use("downloads") : null; } catch (e) { guardar = null; } })();
+
+zona.addEventListener("click", () => entrada.click());
+zona.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); entrada.click(); } });
+entrada.addEventListener("change", () => { agregar([...entrada.files]); entrada.value = ""; });
+["dragenter", "dragover"].forEach(t => zona.addEventListener(t, e => { e.preventDefault(); zona.classList.add("sobre"); }));
+["dragleave", "drop"].forEach(t => zona.addEventListener(t, e => { e.preventDefault(); zona.classList.remove("sobre"); }));
+zona.addEventListener("drop", e => agregar([...e.dataTransfer.files]));
+
+let cola = Promise.resolve();
+function agregar(archivos) {
+  aviso.textContent = "";
+  for (const f of archivos) {
+    const li = document.createElement("li");
+    li.innerHTML = '<span class="nom"></span><span class="est">En espera…</span><span class="det"></span>';
+    li.querySelector(".nom").textContent = f.name;
+    lista.prepend(li);
+    cola = cola.then(() => convertir(f, li));       // uno por uno, para no saturar la memoria
+  }
+}
+
+function frecuenciaOriginal(buf) {       // solo se puede leer directo en WAV; en lo demás no se muestra
+  const v = new DataView(buf);
+  if (buf.byteLength < 44 || v.getUint32(0) !== 0x52494646) return null;
+  let p = 12;
+  while (p + 8 <= buf.byteLength) {
+    const id = v.getUint32(p), tam = v.getUint32(p + 4, true);
+    if (id === 0x666d7420) return v.getUint32(p + 12, true);
+    p += 8 + tam + (tam & 1);
+  }
+  return null;
+}
+
+async function convertir(archivo, li) {
+  const est = li.querySelector(".est"), det = li.querySelector(".det");
+  const frec = +$("frec").value, bits = +$("bits").value;
+  try {
+    est.textContent = "Convirtiendo…";
+    const crudo = await archivo.arrayBuffer();
+    const orig = frecuenciaOriginal(crudo);
+    // Decodificar dentro de un contexto a la frecuencia de salida: el navegador remuestrea al decodificar.
+    const ctx = new OfflineAudioContext(2, 1, frec);
+    const audio = await ctx.decodeAudioData(crudo);
+    const wav = aWav(audio, bits);
+    const base = archivo.name.replace(/\.[^.]+$/, "");
+    const nombre = `${base}_${frec === 48000 ? "48k" : frec === 44100 ? "44k1" : "96k"}.wav`;
+    const seg = audio.duration, mm = Math.floor(seg / 60), ss = String(Math.round(seg % 60)).padStart(2, "0");
+    det.textContent = `${orig ? orig.toLocaleString("es-MX") + " Hz → " : ""}${frec.toLocaleString("es-MX")} Hz · ${bits} bits · ${audio.numberOfChannels === 1 ? "mono" : audio.numberOfChannels === 2 ? "estéreo" : audio.numberOfChannels + " canales"} · ${mm}:${ss} · ${(wav.size / 1048576).toFixed(1)} MB`;
+    est.textContent = orig === frec ? "Ya estaba a esa frecuencia" : "Listo";
+    est.className = "est ok";
+    const b = document.createElement("button");
+    b.textContent = "Guardar WAV";
+    b.addEventListener("click", () => descargar(wav, nombre, b));
+    li.insertBefore(b, det);
+  } catch (e) {
+    est.textContent = "No se pudo leer este archivo";
+    est.className = "est mal";
+    det.textContent = "El navegador no reconoce su formato de audio. Prueba con WAV, MP3 o M4A.";
+  }
+}
+
+function aWav(audio, bits) {
+  const nc = audio.numberOfChannels, n = audio.length, bps = bits / 8;
+  const datos = n * nc * bps, buf = new ArrayBuffer(44 + datos), v = new DataView(buf);
+  const txt = (p, s) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  txt(0, "RIFF"); v.setUint32(4, 36 + datos, true); txt(8, "WAVE"); txt(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nc, true);
+  v.setUint32(24, audio.sampleRate, true); v.setUint32(28, audio.sampleRate * nc * bps, true);
+  v.setUint16(32, nc * bps, true); v.setUint16(34, bits, true); txt(36, "data"); v.setUint32(40, datos, true);
+  const ch = []; for (let c = 0; c < nc; c++) ch.push(audio.getChannelData(c));
+  let p = 44;
+  if (bits === 16) {
+    for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) {
+      const d = (Math.random() - Math.random()) / 32768;            // tramado triangular al bajar a 16 bits
+      const s = Math.max(-1, Math.min(1, ch[c][i] + d));
+      v.setInt16(p, Math.round(s * 32767), true); p += 2;
+    }
+  } else {
+    for (let i = 0; i < n; i++) for (let c = 0; c < nc; c++) {
+      const s = Math.round(Math.max(-1, Math.min(1, ch[c][i])) * 8388607);
+      v.setUint8(p, s & 255); v.setUint8(p + 1, (s >> 8) & 255); v.setUint8(p + 2, (s >> 16) & 255); p += 3;
+    }
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+async function descargar(blob, nombre, boton) {
+  boton.disabled = true;
+  try {
+    if (guardar) {
+      await guardar.save({ filename: nombre, data: blob });
+    } else {                                // fuera de Claude (archivo abierto directo en el navegador)
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = nombre;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    aviso.textContent = "";
+  } catch (e) {
+    aviso.textContent = "No se guardó “" + nombre + "”. Si cancelaste, vuelve a intentar con el botón.";
+  }
+  boton.disabled = false;
+}
+</script>
+</body>
+</html>
