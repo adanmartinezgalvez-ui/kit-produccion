@@ -29,6 +29,7 @@ Las herramientas de IA descargan su modelo la primera vez; después también fun
 
 | Herramienta | Para qué sirve |
 |---|---|
+| [Deconstructor de Prompts](https://claude.ai/artifact/ConmBqYsnkGZh51csdJMqV) | Ficha técnica y prompts a partir de una imagen de referencia. *(Abre en Claude: usa su IA.)* |
 | [Analizador de Referencias](https://adanmartinezgalvez-ui.github.io/kit-produccion/analizador-de-referencias/) | Pega una liga de YouTube o Facebook, o graba la pantalla, y saca cámara, luz, color, efectos y prompts. |
 
 ## Entrevistas
@@ -96,6 +97,9 @@ Las herramientas de IA descargan su modelo la primera vez; después también fun
 | [Rescate de Fotos](https://adanmartinezgalvez-ui.github.io/kit-produccion/rescate-de-fotos/) | Amplía y limpia fotos viejas o comprimidas, en tu propio equipo. |
 | [Scouting de Locaciones](https://adanmartinezgalvez-ui.github.io/kit-produccion/scouting-de-locaciones/) | Fichas de locaciones con fotos, datos y notas, guardadas en este navegador. |
 | [Banco de Transiciones](https://adanmartinezgalvez-ui.github.io/kit-produccion/banco-de-transiciones/) | Nueve transiciones entre dos escenas para revisar cuadro por cuadro. |
+| [Reducción de Ruido](https://adanmartinezgalvez-ui.github.io/kit-produccion/reduccion-de-ruido/) | Limpia voces con ruido constante, en tu navegador. |
+| [Convertidor a 48 kHz](https://adanmartinezgalvez-ui.github.io/kit-produccion/convertidor-48-khz/) | Pasa audios de 44.1 kHz a WAV de 48 kHz para video. |
+| [Voice Isolator](https://github.com/inworld-ai/voice-isolator) | IA de código abierto que aísla la voz; se instala en la Mac. *(Externo)* |
 
 ## Cómo está hecho
 
